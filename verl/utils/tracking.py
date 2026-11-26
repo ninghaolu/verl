@@ -16,6 +16,7 @@ A unified tracking interface that supports logging data to different backend
 """
 
 import dataclasses
+from copy import deepcopy
 from enum import Enum
 from functools import partial
 from pathlib import Path
@@ -54,7 +55,12 @@ class Tracking:
             settings = None
             if config["trainer"].get("wandb_proxy", None):
                 settings = wandb.Settings(https_proxy=config["trainer"]["wandb_proxy"])
-            wandb.init(project=project_name, name=experiment_name, config=config, settings=settings)
+            wandb_config = deepcopy(config)
+            sandbox = (wandb_config.get("reward_model") or {}).get("sandbox_fusion")
+            if sandbox and sandbox.get("url"):
+                # A sandbox endpoint can carry an access token in its URL.
+                sandbox["url"] = "[redacted]"
+            wandb.init(project=project_name, name=experiment_name, config=wandb_config, settings=settings)
             self.logger["wandb"] = wandb
 
         if "mlflow" in default_backend:
